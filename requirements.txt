@@ -1,0 +1,11 @@
+
+
+requests
+pandas
+numpy
+python-dotenv
+streamlit
+plotly
+scikit-learn
+matplotlib
+seaborn
