@@ -45,8 +45,7 @@ def collect_hourly_data(city="Karachi"):
         "wind_direction": weather["wind"].get("deg")
     }
 
-    print("\nCombined Weather and AQI Record:")
-    print(record)
+    print("Weather and AQI data collected successfully.")
 
     # 6. Save the record to MongoDB
     client = connect_to_mongodb()
