@@ -3,7 +3,7 @@ name: Hourly Weather and AQI Data Collection
 
 on:
   schedule:
-    - cron: "0 * * * *"
+   - cron: "17 * * * *"
 
   workflow_dispatch:
 
