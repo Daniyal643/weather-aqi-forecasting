@@ -25,7 +25,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-        - name: Collect Weather and AQI Data
+      - name: Collect Weather and AQI Data
         env:
           OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
           MONGO_URI: ${{ secrets.MONGO_URI }}
