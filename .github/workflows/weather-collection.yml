@@ -37,7 +37,7 @@ jobs:
       - name: Collect weather and AQI into MongoDB
         env:
           OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
-          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          MONGODB_URI: ${{ secrets.MONGO_URI }}
         run: |
           python -m src.hourly_collector
 
