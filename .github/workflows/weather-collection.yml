@@ -26,13 +26,20 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install requests pandas python-dotenv
+          pip install requests pandas python-dotenv pymongo
 
       - name: Collect Karachi weather
         env:
           OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
         run: |
-          python src/collect_weather.py
+          python -m src.collect_weather
+
+      - name: Collect weather and AQI into MongoDB
+        env:
+          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: |
+          python -m src.hourly_collector
 
       - name: Save weather data to GitHub
         run: |

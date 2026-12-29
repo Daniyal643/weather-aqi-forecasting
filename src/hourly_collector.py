@@ -3,8 +3,8 @@ import pandas as pd
 
 from datetime import datetime, timezone
 
-from weather_api import get_current_weather, get_current_air_pollution
-from database import connect_to_mongodb
+from src.weather_api import get_current_weather, get_current_air_pollution
+from src.database import connect_to_mongodb
 
 
 def collect_hourly_data(city="Karachi"):
