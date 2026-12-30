@@ -7,7 +7,11 @@ from html import escape
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-
+from src.weather_api import (
+    get_current_weather,
+    get_current_air_pollution,
+    get_weather_forecast
+)
 
 # =========================================================
 # PROJECT PATH & BACKEND IMPORT
@@ -25,17 +29,31 @@ ROOT = next(
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+
+# Weather API
 try:
     from src.weather_api import (
         get_current_weather,
         get_current_air_pollution,
     )
-    IMPORT_ERROR = None
+
+    WEATHER_IMPORT_ERROR = None
 
 except Exception as exc:
     get_current_weather = None
     get_current_air_pollution = None
-    IMPORT_ERROR = str(exc)
+    WEATHER_IMPORT_ERROR = str(exc)
+
+
+# AQI Forecast Backend
+try:
+    from src.aqi_forecast import generate_aqi_forecast
+
+    FORECAST_IMPORT_ERROR = None
+
+except Exception as exc:
+    generate_aqi_forecast = None
+    FORECAST_IMPORT_ERROR = str(exc)
 
 
 # =========================================================
@@ -54,156 +72,185 @@ st.set_page_config(
 # DARK THEME CSS
 # =========================================================
 
-st.markdown("""
-<style>
+st.markdown(
+    """
+    <style>
 
-.stApp {
-    background-color: #0B0D12;
-    color: #F1F5F9;
-}
-
-[data-testid="stHeader"] {
-    background-color: #0B0D12;
-}
-
-.block-container {
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-    max-width: 1600px;
-}
-
-[data-testid="stSidebar"] {
-    background-color: #11141C;
-    border-right: 1px solid #262B36;
-}
-
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] label {
-    color: #DCE3EE !important;
-}
-
-h1, h2, h3, h4 {
-    color: #F8FAFC !important;
-}
-
-p, label {
-    color: #C2CAD6;
-}
-
-/* Sidebar navigation */
-
-div[data-testid="stRadio"] div[role="radiogroup"] {
-    gap: 8px;
-}
-
-div[data-testid="stRadio"] label {
-    background: #171B25;
-    border: 1px solid #262B36;
-    padding: 10px 12px;
-    border-radius: 12px;
-    transition: 0.2s;
-}
-
-div[data-testid="stRadio"] label:hover {
-    background: #252B38;
-}
-
-div[data-testid="stRadio"] label:has(input:checked) {
-    background: #263B50;
-    border-color: #8AC7E5;
-}
-
-div[data-testid="stRadio"] label:has(input:checked) p {
-    color: #D8F1FF !important;
-    font-weight: 600;
-}
-
-/* Inputs */
-
-.stTextInput input,
-.stSelectbox div[data-baseweb="select"] {
-    background: #171B25 !important;
-    color: #FFFFFF !important;
-    border-radius: 12px !important;
-}
-
-/* Buttons */
-
-.stButton button {
-    background: #B8DCEB;
-    color: #10151C;
-    border: none;
-    border-radius: 12px;
-    font-weight: 600;
-    min-height: 42px;
-}
-
-.stButton button:hover {
-    background: #D4ECF7;
-    color: #10151C;
-}
-
-/* Containers */
-
-[data-testid="stVerticalBlockBorderWrapper"] {
-    background: #151922;
-    border: 1px solid #292F3B;
-    border-radius: 20px;
-    padding: 10px;
-    transition: 0.2s;
-}
-
-[data-testid="stVerticalBlockBorderWrapper"]:hover {
-    border-color: #48586B;
-}
-
-/* Metrics */
-
-[data-testid="stMetric"] {
-    background: #151922;
-    border: 1px solid #292F3B;
-    border-radius: 18px;
-    padding: 18px;
-}
-
-[data-testid="stMetricLabel"] {
-    color: #AAB6C6 !important;
-}
-
-[data-testid="stMetricValue"] {
-    color: #F8FAFC !important;
-}
-
-/* Divider */
-
-hr {
-    border-color: #292F3B !important;
-}
-
-/* Charts */
-
-[data-testid="stPlotlyChart"] {
-    background: #151922;
-    border-radius: 18px;
-}
-
-/* Captions */
-
-[data-testid="stCaptionContainer"] {
-    color: #8E9BAE;
-}
-
-/* Responsive */
-
-@media (max-width: 768px) {
-    .block-container {
-        padding-left: 1rem;
-        padding-right: 1rem;
+    .stApp {
+        background: linear-gradient(
+            135deg,
+            #090611 0%,
+            #110B20 55%,
+            #160D2B 100%
+        );
+        color: #F5F0FF;
     }
-}
 
-</style>
-""", unsafe_allow_html=True)
+    [data-testid="stHeader"] {
+        background: transparent;
+    }
+
+    .block-container {
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+        max-width: 1600px;
+    }
+
+    [data-testid="stSidebar"] {
+        background: linear-gradient(
+            180deg,
+            #100B1D,
+            #17102B
+        );
+        border-right: 1px solid #352253;
+    }
+
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] label {
+        color: #E5DDF5 !important;
+    }
+
+    h1, h2, h3, h4 {
+        color: #FFFFFF !important;
+    }
+
+    p, label {
+        color: #C9BCE0;
+    }
+
+    div[data-testid="stRadio"] div[role="radiogroup"] {
+        gap: 9px;
+    }
+
+    div[data-testid="stRadio"] label {
+        background: #1B1430;
+        border: 1px solid #35264F;
+        padding: 10px 12px;
+        border-radius: 12px;
+        transition: all 0.25s ease;
+    }
+
+    div[data-testid="stRadio"] label:hover {
+        background: #30204D;
+        border-color: #9B6BFF;
+    }
+
+    div[data-testid="stRadio"] label:has(input:checked) {
+        background: linear-gradient(
+            100deg,
+            #542C91,
+            #38215F
+        );
+        border-color: #B78AFF;
+        box-shadow: 0 0 14px rgba(157, 103, 255, 0.2);
+    }
+
+    div[data-testid="stRadio"] label:has(input:checked) p {
+        color: #FFFFFF !important;
+        font-weight: 700;
+    }
+
+    .stTextInput input,
+    .stSelectbox div[data-baseweb="select"] {
+        background: #1B1430 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #493367 !important;
+        border-radius: 12px !important;
+    }
+
+    .stButton button {
+        background: linear-gradient(
+            100deg,
+            #8B5CF6,
+            #6D28D9
+        );
+        color: #FFFFFF;
+        border: 1px solid #A78BFA;
+        border-radius: 12px;
+        font-weight: 700;
+        min-height: 42px;
+        transition: all 0.25s ease;
+    }
+
+    .stButton button:hover {
+        background: linear-gradient(
+            100deg,
+            #A78BFA,
+            #8B5CF6
+        );
+        color: #FFFFFF;
+        border-color: #DDD6FE;
+        box-shadow: 0 0 18px rgba(139, 92, 246, 0.35);
+    }
+
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(
+            145deg,
+            #1C1530,
+            #171126
+        );
+        border: 1px solid #382653;
+        border-radius: 20px;
+        padding: 10px;
+        transition: all 0.25s ease;
+    }
+
+    [data-testid="stVerticalBlockBorderWrapper"]:hover {
+        border-color: #9565D9;
+    }
+
+    [data-testid="stMetric"] {
+        background: linear-gradient(
+            145deg,
+            #211638,
+            #171126
+        );
+        border: 1px solid #49336A;
+        border-radius: 18px;
+        padding: 18px;
+        transition: all 0.25s ease;
+    }
+
+    [data-testid="stMetric"]:hover {
+        border-color: #A78BFA;
+        box-shadow: 0 0 18px rgba(139, 92, 246, 0.18);
+        transform: translateY(-2px);
+    }
+
+    [data-testid="stMetricLabel"] {
+        color: #C4B5FD !important;
+    }
+
+    [data-testid="stMetricValue"] {
+        color: #FFFFFF !important;
+    }
+
+    hr {
+        border-color: #392653 !important;
+    }
+
+    [data-testid="stPlotlyChart"] {
+        background: #171126;
+        border: 1px solid #382653;
+        border-radius: 18px;
+        padding: 8px;
+    }
+
+    [data-testid="stCaptionContainer"] {
+        color: #A99ABD;
+    }
+
+    @media (max-width: 768px) {
+        .block-container {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+    }
+
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # =========================================================
@@ -248,7 +295,7 @@ def load_live_data(city):
 
     if get_current_weather is None:
         raise RuntimeError(
-            f"Weather API import failed: {IMPORT_ERROR}"
+            f"Weather API import failed: {WEATHER_IMPORT_ERROR}"
         )
 
     weather = get_current_weather(city)
@@ -286,7 +333,10 @@ def get_weather_icon(condition):
     if "snow" in condition:
         return "❄️"
 
-    if any(word in condition for word in ["mist", "fog", "haze", "smoke"]):
+    if any(
+        word in condition
+        for word in ["mist", "fog", "haze", "smoke"]
+    ):
         return "🌫️"
 
     if "few clouds" in condition:
@@ -338,6 +388,26 @@ def empty_state(title, description, icon="📊"):
     )
 
     st.info(description)
+
+
+def get_aqi_category(value):
+
+    try:
+        value = int(round(float(value)))
+        return AQI_LABELS.get(value, "Unavailable")
+
+    except (ValueError, TypeError):
+        return "Unavailable"
+
+
+def get_aqi_color(value):
+
+    try:
+        value = int(round(float(value)))
+        return AQI_COLORS.get(value, "#94A3B8")
+
+    except (ValueError, TypeError):
+        return "#94A3B8"
 
 
 # =========================================================
@@ -416,6 +486,11 @@ with st.sidebar:
 
         st.info("OpenWeather API ready")
 
+    if generate_aqi_forecast is None:
+        st.warning("AQI forecast backend unavailable")
+    else:
+        st.success("AQI forecast backend ready")
+
     st.caption("Data cache: 5 minutes")
 
     st.divider()
@@ -459,7 +534,6 @@ if page == "Weather Overview":
     )
 
     if not city.strip():
-
         st.warning("Please enter a city name.")
         st.stop()
 
@@ -471,8 +545,6 @@ if page == "Weather Overview":
 
         st.session_state["live_api_status"] = "success"
         st.session_state["live_api_city"] = city.strip()
-
-        # Weather extraction
 
         main_weather = weather.get("main", {})
 
@@ -498,7 +570,6 @@ if page == "Weather Overview":
         weather_icon = get_weather_icon(condition)
 
         aqi_label = AQI_LABELS.get(aqi, "Unavailable")
-
         aqi_color = AQI_COLORS.get(aqi, "#94A3B8")
 
         location = weather.get("name", city)
@@ -522,14 +593,10 @@ if page == "Weather Overview":
         )
 
         day_text = observation_time.strftime("%A")
-
         clock_text = observation_time.strftime("%I:%M %p")
-
         date_text = observation_time.strftime("%d %B %Y")
 
-        # -------------------------------------------------
         # WEATHER CARD + METRICS
-        # -------------------------------------------------
 
         hero_col, metrics_col = st.columns(
             [1.1, 2],
@@ -659,9 +726,7 @@ if page == "Weather Overview":
                     f"{wind_speed} m/s",
                 )
 
-        # -------------------------------------------------
         # AIR QUALITY ANALYTICS
-        # -------------------------------------------------
 
         st.markdown("---")
 
@@ -833,33 +898,114 @@ if page == "Weather Overview":
 
 elif page == "24-Hour Forecast":
 
-    section_heading(
-        "🕒 24-Hour Forecast",
-        "Hourly predictions for the next 24 hours.",
-    )
+    st.title("🕒 24-Hour Weather Forecast")
+    st.caption("Temperature and rainfall forecast for the next 24 hours.")
 
-    selected_metric = st.selectbox(
-        "Select Forecast Metric",
-        [
-            "AQI",
-            "Temperature",
-            "Precipitation",
-            "Rain Probability",
-            "Humidity",
-            "UV Index",
-            "Wind Speed",
-            "Wind Direction",
-        ],
-    )
+    try:
+        with st.spinner("Fetching 24-hour weather forecast..."):
 
-    empty_state(
-        f"{selected_metric} forecast is waiting for "
-        "the ML forecasting backend.",
-        "Real model predictions will appear here after integration.",
-        "📈",
-    )
+            forecast_data = get_weather_forecast(city)
 
+        forecast_list = forecast_data.get("list", [])
 
+        if not forecast_list:
+            st.warning("No forecast data available.")
+
+        else:
+            df = pd.DataFrame([
+                {
+                    "Time": pd.to_datetime(item["dt"], unit="s", utc=True)
+                                .tz_convert("Asia/Karachi"),
+                    "Temperature (°C)": item["main"]["temp"],
+                    "Rainfall (mm)": item.get("rain", {}).get("3h", 0),
+                    "Rain Probability (%)": item.get("pop", 0) * 100
+                }
+                for item in forecast_list[:8]
+            ])
+
+            st.success("24-hour forecast loaded successfully.")
+
+            st.caption(
+                "Source: OpenWeather | Forecast interval: 3 hours"
+            )
+
+            # Temperature
+            st.subheader("🌡️ Temperature Prediction")
+
+            temp_fig = px.line(
+                df,
+                x="Time",
+                y="Temperature (°C)",
+                markers=True,
+                title="Temperature — Next 24 Hours"
+            )
+
+            temp_fig.update_layout(
+                template="plotly_dark",
+                height=400
+            )
+
+            st.plotly_chart(
+                temp_fig,
+                use_container_width=True
+            )
+
+            # Rainfall
+            st.subheader("🌧️ Rainfall Prediction")
+
+            rain_fig = px.bar(
+                df,
+                x="Time",
+                y="Rainfall (mm)",
+                title="Expected Rainfall — Next 24 Hours"
+            )
+
+            rain_fig.update_layout(
+                template="plotly_dark",
+                height=350
+            )
+
+            st.plotly_chart(
+                rain_fig,
+                use_container_width=True
+            )
+
+            # Rain probability
+            st.subheader("🌦️ Rain Probability")
+
+            probability_fig = px.line(
+                df,
+                x="Time",
+                y="Rain Probability (%)",
+                markers=True,
+                title="Probability of Rain"
+            )
+
+            probability_fig.update_layout(
+                template="plotly_dark",
+                height=350
+            )
+
+            st.plotly_chart(
+                probability_fig,
+                use_container_width=True
+            )
+
+            # Hourly forecast table (3-hour intervals)
+            st.subheader("📋 Forecast Details")
+
+            st.dataframe(
+                df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+    except Exception as error:
+
+        st.error("Unable to load weather forecast.")
+
+        with st.expander("Technical Error"):
+            st.code(str(error))
 # =========================================================
 # PAGE 3: AI WEATHER REPORT
 # =========================================================

@@ -2,8 +2,7 @@
 import pandas as pd
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
-from database import connect_to_mongodb
-
+from src.database import connect_to_mongodb
 
 DATABASE_NAME = "AgentWeatherDB"
 COLLECTION_NAME = "hourly_observations"
@@ -44,6 +43,51 @@ def load_aqi_data():
 
     finally:
         client.close()
+
+
+def generate_aqi_forecast(hours=24):
+    df = load_aqi_data()
+
+    if df is None or df.empty:
+        raise ValueError("No AQI data available in MongoDB.")
+
+    aqi_series = (
+        df.set_index("timestamp")["aqi"]
+        .resample("1h")
+        .mean()
+        .interpolate(method="time")
+        .dropna()
+    )
+
+    if len(aqi_series) < 50:
+        raise ValueError("Not enough hourly AQI data for SARIMAX.")
+
+    model = SARIMAX(
+        aqi_series,
+        order=(1, 0, 1),
+        seasonal_order=(0, 0, 0, 0),
+        enforce_stationarity=False,
+        enforce_invertibility=False,
+    )
+
+    model_result = model.fit(disp=False)
+
+    forecast_result = model_result.get_forecast(steps=hours)
+
+    future_timestamps = pd.date_range(
+        start=aqi_series.index[-1] + pd.Timedelta(hours=1),
+        periods=hours,
+        freq="1h",
+    )
+
+    forecast_df = pd.DataFrame({
+        "timestamp": future_timestamps,
+        "predicted_aqi": forecast_result.predicted_mean.values,
+    })
+
+    forecast_df["predicted_aqi"] = forecast_df["predicted_aqi"].clip(1, 5)
+
+    return forecast_df
 
 
 def forecast_aqi():
@@ -111,6 +155,62 @@ def forecast_aqi():
     print(len(last_24_hours))
 
     print("\nAQI data loaded successfully.")
+
+
+    # -----------------------------------------
+    # SARIMAX: Next 24-Hour AQI Forecast
+    # -----------------------------------------
+
+    print("\nTraining SARIMAX model...")
+
+    aqi_series = aqi_series.dropna()
+
+    if len(aqi_series) < 50:
+        print("Not enough hourly AQI data for forecasting.")
+        return
+
+    model = SARIMAX(
+        aqi_series,
+        order=(1, 0, 1),
+        seasonal_order=(0, 0, 0, 0),
+        enforce_stationarity=False,
+        enforce_invertibility=False
+    )
+
+    model_result = model.fit(disp=False)
+
+    print("\nSARIMAX model trained successfully.")
+
+    # Generate forecast for next 24 hours
+    forecast_result = model_result.get_forecast(steps=24)
+
+    forecast_values = forecast_result.predicted_mean
+
+    # Create future timestamps
+    last_timestamp = aqi_series.index[-1]
+
+    future_timestamps = pd.date_range(
+        start=last_timestamp + pd.Timedelta(hours=1),
+        periods=24,
+        freq="1h"
+    )
+
+    # Prepare forecast dataframe
+    forecast_df = pd.DataFrame({
+        "timestamp": future_timestamps,
+        "predicted_aqi": forecast_values.values
+    })
+
+    # AQI scale used by OpenWeather: 1 to 5
+    forecast_df["predicted_aqi"] = (
+        forecast_df["predicted_aqi"].clip(1, 5)
+    )
+
+    print("\n========== NEXT 24-HOUR AQI FORECAST ==========")
+
+    print(forecast_df.to_string(index=False))
+
+    print("\n24-hour AQI forecast generated successfully.")
 
 
 if __name__ == "__main__":

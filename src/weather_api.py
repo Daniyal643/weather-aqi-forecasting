@@ -165,3 +165,28 @@ if __name__ == "__main__":
     readable_df.to_excel(excel_path, index=False)
 
     print("\nReadable Excel file created successfully!")
+
+import os
+import requests
+from dotenv import load_dotenv
+
+def get_weather_forecast(city):
+    load_dotenv()
+
+    api_key = os.getenv("OPENWEATHER_API_KEY")
+
+    if not api_key:
+        raise ValueError("OPENWEATHER_API_KEY is missing from .env")
+
+    url = "https://api.openweathermap.org/data/2.5/forecast"
+
+    params = {
+        "q": city,
+        "appid": api_key,
+        "units": "metric"
+    }
+
+    response = requests.get(url, params=params, timeout=15)
+    response.raise_for_status()
+
+    return response.json()
