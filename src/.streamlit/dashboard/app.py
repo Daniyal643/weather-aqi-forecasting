@@ -45,17 +45,6 @@ except Exception as exc:
     WEATHER_IMPORT_ERROR = str(exc)
 
 
-# AQI Forecast Backend
-try:
-    from src.aqi_forecast import generate_aqi_forecast
-
-    FORECAST_IMPORT_ERROR = None
-
-except Exception as exc:
-    generate_aqi_forecast = None
-    FORECAST_IMPORT_ERROR = str(exc)
-
-
 # =========================================================
 # PAGE CONFIGURATION
 # =========================================================
@@ -475,50 +464,7 @@ with st.sidebar:
         load_live_data.clear()
         load_24_hour_rain_probability.clear()
 
-        st.session_state.pop(
-            "live_api_status",
-            None,
-        )
-
-        st.session_state.pop(
-            "live_api_city",
-            None,
-        )
-
         st.rerun()
-
-    st.divider()
-
-    st.markdown("### System Status")
-
-    if get_current_weather is None:
-
-        st.error("OpenWeather API import failed")
-
-    elif (
-        st.session_state.get("live_api_status") == "success"
-        and st.session_state.get("live_api_city") == city.strip()
-    ):
-
-        st.success("Live weather connected")
-
-    elif (
-        st.session_state.get("live_api_status") == "error"
-        and st.session_state.get("live_api_city") == city.strip()
-    ):
-
-        st.error("Live weather unavailable")
-
-    else:
-
-        st.info("OpenWeather API ready")
-
-    if generate_aqi_forecast is None:
-        st.warning("AQI forecast backend unavailable")
-    else:
-        st.success("AQI forecast backend ready")
-
-    st.caption("Data cache: 5 minutes")
 
     st.divider()
 
@@ -576,9 +522,6 @@ if page == "Weather Overview":
             rain_probability = load_24_hour_rain_probability(city.strip())
         except Exception as error:
             rain_probability_error = error
-
-        st.session_state["live_api_status"] = "success"
-        st.session_state["live_api_city"] = city.strip()
 
         main_weather = weather.get("main", {})
 
@@ -917,9 +860,6 @@ if page == "Weather Overview":
         )
 
     except Exception as error:
-
-        st.session_state["live_api_status"] = "error"
-        st.session_state["live_api_city"] = city.strip()
 
         st.error(
             "Unable to load live weather data. "
