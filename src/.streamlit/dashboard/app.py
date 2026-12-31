@@ -929,21 +929,64 @@ elif page == "24-Hour Forecast":
             st.warning("No forecast data available.")
 
         else:
+            forecast_periods = forecast_list[:8]
+            if len(forecast_periods) < 8:
+                raise ValueError(
+                    "At least eight 3-hour forecast periods are required "
+                    "to estimate a full 24-hour rain probability."
+                )
+
+            rain_probabilities = []
+
+            for item in forecast_periods:
+                probability = item.get("pop")
+
+                if probability is None:
+                    raise ValueError(
+                        "Rain probability is missing from a forecast period."
+                    )
+
+                probability = float(probability)
+                if not 0 <= probability <= 1:
+                    raise ValueError(
+                        "Forecast rain probabilities must be between 0 and 1."
+                    )
+
+                rain_probabilities.append(probability)
+
+            probability_of_no_rain = 1.0
+            for probability in rain_probabilities:
+                probability_of_no_rain *= 1 - probability
+
+            rain_chance_24h = (1 - probability_of_no_rain) * 100
+
             df = pd.DataFrame([
                 {
                     "Time": pd.to_datetime(item["dt"], unit="s", utc=True)
                                 .tz_convert("Asia/Karachi"),
                     "Temperature (°C)": item["main"]["temp"],
                     "Rainfall (mm)": item.get("rain", {}).get("3h", 0),
-                    "Rain Probability (%)": item.get("pop", 0) * 100
+                    "Rain Probability (%)": probability * 100
                 }
-                for item in forecast_list[:8]
+                for item, probability in zip(
+                    forecast_periods,
+                    rain_probabilities,
+                )
             ])
 
             st.success("24-hour forecast loaded successfully.")
 
             st.caption(
                 "Source: OpenWeather | Forecast interval: 3 hours"
+            )
+
+            st.metric(
+                "Estimated chance of rain at least once (next 24 hours)",
+                f"{rain_chance_24h:.0f}%",
+            )
+            st.caption(
+                "Approximation combining the eight 3-hour probabilities, "
+                "assuming forecast periods are independent."
             )
 
             # Temperature
