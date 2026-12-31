@@ -29,4 +29,4 @@ jobs:
       - name: Train and upload SARIMAX model
         env:
           MONGODB_URI: ${{ secrets.MONGO_URI }}
-        run: python -m src.upload_sarimax_model
+        run: python -m src.model_upload
