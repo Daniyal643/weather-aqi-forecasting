@@ -311,20 +311,37 @@ def load_live_data(city):
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def load_next_rain_probability(city):
+def load_24_hour_rain_probability(city):
 
     forecast_data = get_weather_forecast(city)
     forecast_periods = forecast_data.get("list", [])
+    forecast_periods = forecast_periods[:8]
 
-    if not forecast_periods or "pop" not in forecast_periods[0]:
-        raise ValueError("Rain probability is missing from the forecast.")
+    if len(forecast_periods) < 8:
+        raise ValueError(
+            "At least eight 3-hour forecast periods are required "
+            "to estimate a full 24-hour rain probability."
+        )
 
-    probability = float(forecast_periods[0]["pop"])
+    probability_of_no_rain = 1.0
 
-    if not 0 <= probability <= 1:
-        raise ValueError("Forecast rain probability must be between 0 and 1.")
+    for period in forecast_periods:
+        probability = period.get("pop")
 
-    return probability * 100
+        if probability is None:
+            raise ValueError(
+                "Rain probability is missing from a forecast period."
+            )
+
+        probability = float(probability)
+        if not 0 <= probability <= 1:
+            raise ValueError(
+                "Forecast rain probabilities must be between 0 and 1."
+            )
+
+        probability_of_no_rain *= 1 - probability
+
+    return (1 - probability_of_no_rain) * 100
 
 
 # =========================================================
@@ -456,6 +473,7 @@ with st.sidebar:
     ):
 
         load_live_data.clear()
+        load_24_hour_rain_probability.clear()
 
         st.session_state.pop(
             "live_api_status",
@@ -555,7 +573,7 @@ if page == "Weather Overview":
         rain_probability = None
         rain_probability_error = None
         try:
-            rain_probability = load_next_rain_probability(city.strip())
+            rain_probability = load_24_hour_rain_probability(city.strip())
         except Exception as error:
             rain_probability_error = error
 
@@ -722,13 +740,13 @@ if page == "Weather Overview":
             with metric_col4:
 
                 show_metric(
-                    "🌧️ Rain Probability (next 3h)",
+                    "🌧️ Rain Probability (next 24h)",
                     (
                         f"{rain_probability:.0f}%"
                         if rain_probability is not None
                         else "Unavailable"
                     ),
-                    "Probability for the next forecast interval from OpenWeather.",
+                    "Estimated chance of rain at least once in the next 24 hours.",
                 )
 
             with metric_col5:
@@ -742,6 +760,11 @@ if page == "Weather Overview":
                 st.warning("Could not load forecast rain probability.")
                 with st.expander("Rain Probability Error Details"):
                     st.code(str(rain_probability_error))
+            else:
+                st.caption(
+                    "24-hour estimate combines eight 3-hour probabilities "
+                    "and assumes forecast periods are independent."
+                )
 
         # AIR QUALITY ANALYTICS
 
@@ -933,28 +956,8 @@ elif page == "24-Hour Forecast":
             if len(forecast_periods) < 8:
                 raise ValueError(
                     "At least eight 3-hour forecast periods are required "
-                    "to estimate a full 24-hour rain probability."
+                    "to display the full 24-hour weather forecast."
                 )
-
-            rain_probabilities = []
-
-            for item in forecast_periods:
-                probability = item.get("pop")
-
-                if probability is None:
-                    raise ValueError(
-                        "Rain probability is missing from a forecast period."
-                    )
-
-                probability = float(probability)
-                if not 0 <= probability <= 1:
-                    raise ValueError(
-                        "Forecast rain probabilities must be between 0 and 1."
-                    )
-
-                rain_probabilities.append(probability)
-
-            next_3_hour_rain_probability = rain_probabilities[0] * 100
 
             df = pd.DataFrame([
                 {
@@ -962,26 +965,14 @@ elif page == "24-Hour Forecast":
                                 .tz_convert("Asia/Karachi"),
                     "Temperature (°C)": item["main"]["temp"],
                     "Rainfall (mm)": item.get("rain", {}).get("3h", 0),
-                    "Rain Probability (%)": probability * 100
                 }
-                for item, probability in zip(
-                    forecast_periods,
-                    rain_probabilities,
-                )
+                for item in forecast_periods
             ])
 
             st.success("24-hour forecast loaded successfully.")
 
             st.caption(
                 "Source: OpenWeather | Forecast interval: 3 hours"
-            )
-
-            st.metric(
-                "Rain probability (next 3 hours)",
-                f"{next_3_hour_rain_probability:.0f}%",
-            )
-            st.caption(
-                "From the first upcoming 3-hour interval in the OpenWeather forecast."
             )
 
             # Temperature
@@ -1025,36 +1016,7 @@ elif page == "24-Hour Forecast":
                 use_container_width=True
             )
 
-            # Rain probability
-            st.subheader("🌦️ Rain Probability")
-
-            probability_fig = px.line(
-                df,
-                x="Time",
-                y="Rain Probability (%)",
-                markers=True,
-                title="Probability of Rain — Next 24 Hours",
-            )
-
-            probability_fig.update_layout(
-                template="plotly_dark",
-                height=350,
-                yaxis=dict(
-                    title="Chance of rain",
-                    range=[0, 100],
-                    ticksuffix="%",
-                ),
-            )
-            probability_fig.update_traces(
-                hovertemplate="%{x}<br>Rain probability: %{y:.0f}%<extra></extra>",
-            )
-
-            st.plotly_chart(
-                probability_fig,
-                use_container_width=True
-            )
-
-            # Hourly forecast table (3-hour intervals)
+            # Forecast table (3-hour intervals)
             st.subheader("📋 Forecast Details")
 
             st.dataframe(
