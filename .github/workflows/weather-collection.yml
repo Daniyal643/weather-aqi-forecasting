@@ -1,9 +1,8 @@
-
-name: Automatic Hourly Weather Collection
+name: Automatic 2-Hour Weather Collection
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "0 */2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -49,7 +48,7 @@ jobs:
           git add notebooks/karachi_weather_history.csv
 
           if ! git diff --staged --quiet; then
-            git commit -m "Update hourly Karachi weather data"
+            git commit -m "Update 2-hourly Karachi weather data"
             git push
           else
             echo "No new weather data changes to commit"
