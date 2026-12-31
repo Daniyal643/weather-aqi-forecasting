@@ -310,6 +310,23 @@ def load_live_data(city):
     return weather, air
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def load_next_rain_probability(city):
+
+    forecast_data = get_weather_forecast(city)
+    forecast_periods = forecast_data.get("list", [])
+
+    if not forecast_periods or "pop" not in forecast_periods[0]:
+        raise ValueError("Rain probability is missing from the forecast.")
+
+    probability = float(forecast_periods[0]["pop"])
+
+    if not 0 <= probability <= 1:
+        raise ValueError("Forecast rain probability must be between 0 and 1.")
+
+    return probability * 100
+
+
 # =========================================================
 # HELPER FUNCTIONS
 # =========================================================
@@ -535,6 +552,13 @@ if page == "Weather Overview":
 
             weather, air = load_live_data(city.strip())
 
+        rain_probability = None
+        rain_probability_error = None
+        try:
+            rain_probability = load_next_rain_probability(city.strip())
+        except Exception as error:
+            rain_probability_error = error
+
         st.session_state["live_api_status"] = "success"
         st.session_state["live_api_city"] = city.strip()
 
@@ -698,9 +722,13 @@ if page == "Weather Overview":
             with metric_col4:
 
                 show_metric(
-                    "🌧️ Precipitation",
-                    "N/A",
-                    "Current weather endpoint does not provide this value.",
+                    "🌧️ Rain Probability (next 3h)",
+                    (
+                        f"{rain_probability:.0f}%"
+                        if rain_probability is not None
+                        else "Unavailable"
+                    ),
+                    "Probability for the next forecast interval from OpenWeather.",
                 )
 
             with metric_col5:
@@ -709,6 +737,11 @@ if page == "Weather Overview":
                     "💨 Wind Speed",
                     f"{wind_speed} m/s",
                 )
+
+            if rain_probability_error is not None:
+                st.warning("Could not load forecast rain probability.")
+                with st.expander("Rain Probability Error Details"):
+                    st.code(str(rain_probability_error))
 
         # AIR QUALITY ANALYTICS
 
