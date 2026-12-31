@@ -954,11 +954,7 @@ elif page == "24-Hour Forecast":
 
                 rain_probabilities.append(probability)
 
-            probability_of_no_rain = 1.0
-            for probability in rain_probabilities:
-                probability_of_no_rain *= 1 - probability
-
-            rain_chance_24h = (1 - probability_of_no_rain) * 100
+            next_3_hour_rain_probability = rain_probabilities[0] * 100
 
             df = pd.DataFrame([
                 {
@@ -981,12 +977,11 @@ elif page == "24-Hour Forecast":
             )
 
             st.metric(
-                "Estimated chance of rain at least once (next 24 hours)",
-                f"{rain_chance_24h:.0f}%",
+                "Rain probability (next 3 hours)",
+                f"{next_3_hour_rain_probability:.0f}%",
             )
             st.caption(
-                "Approximation combining the eight 3-hour probabilities, "
-                "assuming forecast periods are independent."
+                "From the first upcoming 3-hour interval in the OpenWeather forecast."
             )
 
             # Temperature
